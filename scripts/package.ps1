@@ -5,7 +5,7 @@ if ($Version -notmatch '^\d+\.\d+\.\d+([-+][A-Za-z0-9.-]+)?$') { throw 'Invalid 
 $bundle = Join-Path $PWD 'target/bundle'
 $stage = Join-Path $PWD "target/packages/aibro-$Version-windows-x64"
 if (Test-Path -LiteralPath $stage) { throw "Package staging directory already exists: $stage. Use a new version or inspect and remove it first." }
-foreach ($required in @('aibro.exe','aibro.dll','aibro-agent.exe','libcef.dll','CREDITS.html','locales','third_party','LICENSE-MIT','LICENSE-APACHE')) {
+foreach ($required in @('Aibro-Start.exe','aibro.exe','aibro.dll','aibro-agent.exe','libcef.dll','CREDITS.html','locales','third_party','LICENSE-MIT','LICENSE-APACHE')) {
     if (!(Test-Path -LiteralPath (Join-Path $bundle $required))) { throw "Missing bundle file: $required. Run scripts/build.ps1 -Release first." }
 }
 New-Item -ItemType Directory -Path $stage -Force | Out-Null

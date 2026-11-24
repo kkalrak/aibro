@@ -71,6 +71,13 @@ pub fn start(sender: mpsc::Sender<Work>, root: &Path) -> Result<Service> {
             }
             let start = Instant::now();
             let id = uuid::Uuid::new_v4().to_string();
+            agent.session = request
+                .headers()
+                .iter()
+                .find(|h| h.field.equiv("X-Aibro-Session"))
+                .and_then(|h| uuid::Uuid::parse_str(h.value.as_str()).ok())
+                .map(|id| id.to_string())
+                .unwrap_or_default();
             let mut body = String::new();
             let parsed = request
                 .as_reader()

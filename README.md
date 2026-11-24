@@ -4,12 +4,12 @@ Rust + cef-rs 기반의 AI용 로컬 Chromium 브라우저. 사람이 볼 수 �
 
 ## Windows 실행 파일로 시작
 
-**Windows x64용 포터블 ZIP**은 [GitHub Releases](https://github.com/kkalrak/aibro/releases)에서 내려받는다. 소스 코드 ZIP이 아니라 `aibro-<버전>-windows-x64.zip`을 선택한다. 이 파일에는 Chromium 런타임과 MCP 서버가 포함되어 있어 Rust나 Node.js를 설치하지 않고 실행할 수 있다.
+GitHub에는 소스와 빌드에 필요한 파일을 올린다. 처음 사용하는 경우 아래 [Windows에서 직접 컴파일](#windows에서-직접-컴파일) 절차를 따른다. 빌드 후 `target/bundle/Aibro-Start.exe`를 실행할 수 있다. 다른 PC로 옮길 때는 로컬에서 만든 포터블 ZIP을 사용한다. ZIP에는 Chromium과 MCP 서버가 포함되어 있어 브라우저 실행에 Rust나 Node.js가 필요하지 않다.
 
 Windows에 Microsoft Visual C++ x64 런타임이 필요하다. `VCRUNTIME140.dll` 누락 오류가 나오면 [Microsoft 공식 Visual C++ Redistributable 다운로드](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/)에서 최신 x64 패키지를 설치한다. 이 ZIP에는 해당 Microsoft 설치 프로그램을 포함하지 않는다.
 
 1. ZIP 전체를 쓰기 가능한 폴더(예: `C:\Apps\Aibro`)에 압축 해제한다. ZIP 안의 버전명 폴더에 실행 파일이 들어 있다.
-2. 실행 파일이 있는 폴더에서 `aibro.exe`를 실행한다. Chromium 창이 열린다.
+2. 실행 파일이 있는 폴더에서 `Aibro-Start.exe`를 실행한다. 런타임이 준비되어 있으면 브라우저가 열리고, 누락된 경우 Microsoft 다운로드 페이지를 열지 묻는다.
 3. AI 도구를 연결하려면 아래의 **MCP 설명과 연결**을 따른다. MCP를 연결하지 않아도 창에서 직접 웹사이트를 사용할 수 있다.
 
 ```powershell
@@ -28,13 +28,27 @@ Windows에 Microsoft Visual C++ x64 런타임이 필요하다. `VCRUNTIME140.dll
 
 배포 ZIP 옆 `.sha256` 파일로 무결성을 확인할 수 있다. `Get-FileHash .\aibro-<버전>-windows-x64.zip -Algorithm SHA256` 결과를 비교한다. 이 초기 버전의 실행 파일은 코드 서명되지 않았다.
 
+## 독립 창 실행
+
+Aibro를 다시 실행하면 별도의 창과 터미널이 열린다. 기본 데이터 폴더를 사용하는 창이 이미 실행 중이면 새 창은 그 아래 `instances/<UUID>/`에 새 프로필과 MCP 연결 파일을 만든다. 두 창의 로그인, 탭, 터미널은 독립적이다. 각 창의 PowerShell에서 실행한 Codex·Claude·OpenCode는 해당 창의 MCP에 연결된다. 외부 MCP를 연결할 때는 해당 창의 데이터 폴더를 `--data-dir`로 지정한다. 창을 닫아도 프로필은 디스크에 보관된다.
+
+## 오른쪽 에이전트 터미널 (소스 빌드)
+
+기본 창에서 왼쪽은 웹페이지, 오른쪽 30%는 xterm.js와 Windows ConPTY 기반 터미널이다. 폭 선택기에서 30%와 50%를 전환할 수 있다. 창이 열리면 오른쪽에 PowerShell 프롬프트가 표시된다. PATH에서 PowerShell 7을 먼저 찾고, 없으면 Windows PowerShell을 사용한다. 오른쪽에는 **PowerShell 1·2·3** 탭이 있고 각 탭은 처음 선택할 때 독립된 셸을 시작한다. 빈 프롬프트에서 **Codex**, **Claude**, **OpenCode** 버튼을 누르면 선택한 셸에 MCP 설정을 포함한 실행 명령이 입력된다. Codex는 `-c`, Claude는 `--mcp-config`, OpenCode는 `OPENCODE_CONFIG`로 현재 창의 Aibro 연결을 지정한다. Enter를 누르면 해당 CLI가 실행된다. 세 버튼 모두 해당 CLI 실행에만 MCP 연결을 적용한다. OpenCode 종료 시 기존 `OPENCODE_CONFIG` 값을 복원한다. 탭을 바꿔도 각 셸의 화면과 작업이 유지된다. 첫 실행에 CLI가 작업 폴더나 MCP 도구의 신뢰 여부를 물을 수 있다. 일반 CLI와 동일하게 방향키와 Enter로 답한다.
+
+사용할 CLI는 먼저 설치해 PowerShell의 PATH에서 실행할 수 있게 한다. Aibro는 내장 셸을 시작할 때 현재 실행 파일 위치로 MCP 설정을 다시 만든다. 포터블 폴더를 옮긴 뒤에도 내장 버튼에서는 경로를 직접 수정할 필요가 없다.
+
+예를 들어 “Aibro MCP로 왼쪽 네이버 탭에서 내 구독료 납부 내역을 찾아서 화면을 열어 둬”라고 입력한다. 오른쪽 에이전트 패널 하나를 모든 탭이 공유한다. 마지막 탭 옆의 **+**를 누르거나 사이트가 새 창을 열면 새 탭이 선택되고, 같은 에이전트가 대화와 작업을 이어간다. 탭의 **×**를 눌러 닫아도 세션은 유지된다. 마지막 탭을 닫으면 빈 탭이 생기고 터미널 세션이 유지된다. 파란색 밑줄이 현재 탭을 표시한다. 패널 MCP의 `tabs`는 전체 목록을 반환하며 `active: true`가 현재 탭이다. `switch`에 탭 ID를 전달해 전환하고, 그 ID로 `close`를 호출하면 해당 탭이 닫힌다. CLI를 종료하면 같은 셸 프롬프트로 돌아온다.
+
+패널은 별도의 메모리 전용 브라우저 컨텍스트를 사용한다. MCP의 탭 목록·스냅샷 대상에서 제외되며 터미널 키 입력과 출력은 Aibro가 기록하지 않는다. CLI 자체의 계정, 기록, 권한 정책은 해당 도구가 관리한다. CLI의 작업 폴더는 데이터 디렉터리 아래 `agent-workspace/shared`이며 그 안의 에이전트 안내 파일은 Aibro가 생성한다.
+
 ## Windows에서 직접 컴파일
 
 현재 구현·검증 대상은 **Windows x64**다. 다음 개발 도구가 필요하다.
 
 - Git과 Rust의 `stable-x86_64-pc-windows-msvc` 툴체인. 개발 환경 검증 버전은 Rust 1.97.1이다.
 - Visual Studio 2022 C++ Build Tools의 MSVC x64 컴파일러, Windows SDK, CMake/Ninja 구성 요소. 설치 프로그램에서 **C++를 사용한 데스크톱 개발**과 **Windows용 C++ CMake 도구**를 선택한다.
-- PowerShell. Node.js는 `smoke.mjs`, `benchmark.mjs` 개발 검증에만 필요하다.
+- PowerShell과 Node.js/npm. 빌드 스크립트가 잠금 파일 기준으로 터미널 화면 자산을 설치해 DLL에 포함한다.
 
 첫 빌드는 CEF 런타임을 내려받으므로 시간과 수 GB의 디스크 공간이 필요하다. Chromium 업데이트는 의존성 버전을 명시적으로 올리고 테스트한다.
 
@@ -71,12 +85,16 @@ rustup override set stable-x86_64-pc-windows-msvc
 
 ## AI 작업 방식
 
-1. `tabs`로 탭 ID를 얻는다. 현재는 CEF 브라우저 인스턴스마다 별도 Chromium 창이 열린다.
+1. `tabs`로 탭 ID를 얻는다. 패널과 외부 MCP의 `open`은 기본 창에 새 탭을 추가한다. 사이트의 새 창 요청도 같은 창의 새 탭으로 열린다.
 2. `snapshot`으로 본문, 제목, URL, 폼 상태, 대상 `ref`를 읽는다.
 3. 최신 스냅샷의 `ref`로 `click`, `fill`, `select`를 실행한다.
 4. 동작 결과로 반환된 새 스냅샷에서 다음 대상을 선택한다.
 
-**새 스냅샷은 이전 ref를 전부 무효화한다.** 문서가 이동하거나 대상이 제거되어도 기존 참조는 실패한다. 좌표는 AI가 추측하지 않고 참조된 요소에서 계산한다. 클릭 직전에 스크롤·가림·비활성 상태를 확인하고 CDP 입력 이벤트로 실행한다. 폼 입력은 포커스와 선택 영역을 설정한 뒤 Chromium의 `Input.insertText`를 사용한다.
+파일 첨부에는 `upload(tab,target,files)`를 사용한다. 화면의 파일 입력 ref와 사용자가 지정한 파일의 절대 경로 배열을 전달한다. 폼 제출은 별도 동작이다.
+
+브라우저 권한 요청을 처리하려면 요청을 발생시키기 전에 `permissions(tab)`를 호출한다. 현재 사이트에서 60초 동안 새 요청을 캡처한다. 다시 호출하면 요청 ID·출처·권한 목록이 반환된다. 사용자 의사에 따라 `permission(tab,request,allow)`로 응답한다. 캡처하지 않은 요청은 Chromium의 기본 처리를 따른다.
+
+**새 스냅샷은 같은 MCP 세션·같은 탭의 이전 ref를 무효화한다.** 문서가 이동하거나 대상이 제거되어도 기존 참조는 실패한다. 좌표는 AI가 추측하지 않고 참조된 요소에서 계산한다. 클릭 직전에 스크롤·가림·비활성 상태를 확인하고 CDP 입력 이벤트로 실행한다. 폼 입력은 포커스와 선택 영역을 설정한 뒤 Chromium의 `Input.insertText`를 사용한다.
 
 ```json
 {"op":"navigate","tab":1,"url":"https://example.com"}
@@ -86,17 +104,21 @@ rustup override set stable-x86_64-pc-windows-msvc
 
 | op | 인자 | 결과 |
 |---|---|---|
-| tabs | 없음 | 탭 ID, URL, 로딩 여부 |
+| tabs | 없음 | 탭 ID, URL, 로딩 여부, 선택 여부 |
+| switch | tab | 선택한 탭 ID |
 | open | url | 새 탭 ID와 page |
 | navigate | tab, url | 스냅샷 |
 | snapshot | tab | 스냅샷 |
 | click | tab, target | 스냅샷 |
 | fill | tab, target, text | 스냅샷 |
 | select | tab, target, value | 스냅샷 |
+| upload | tab, target, files | 파일 첨부 후 스냅샷 |
+| permissions | tab | 권한 요청 대기 시작 및 목록 조회 |
+| permission | tab, request, allow | 권한 요청 응답 결과 |
 | press | tab, key | 스냅샷 |
 | scroll | tab, y, x(선택) | 스냅샷 |
 | screenshot | tab | PNG base64 |
-| back / reload | tab | 스냅샷 |
+| back / forward / reload | tab | 스냅샷 |
 | close | tab | 종료 요청 확인 |
 | shutdown | 없음 | 전체 종료 요청 확인 |
 
@@ -115,7 +137,7 @@ AI 클라이언트
 
 **두 실행 파일의 역할은 다르다.** `aibro.exe`는 브라우저 창을 실행하고, `aibro-agent.exe`는 그 브라우저를 AI 도구로 연결한다. MCP 서버만 실행하면 브라우저가 자동으로 켜지지는 않는다.
 
-### 다운로드한 ZIP을 MCP에 연결
+### 포터블 폴더를 외부 MCP 클라이언트에 연결
 
 1. 먼저 `aibro.exe`를 실행한다. `.aibro/connection.json`이 자동으로 생성된다.
 2. AI 클라이언트의 MCP 서버 설정에 아래 내용을 등록한다. `C:\Apps\Aibro`는 **실제로 aibro-agent.exe가 있는 폴더**로 바꾼다.
@@ -210,7 +232,7 @@ MCP 성공 응답의 텍스트 content에는 결과 JSON이 들어 있다. `tabs
 
 ### 관찰 → 동작 → 결과 확인 예시
 
-1. `tabs`로 작업할 탭을 고른다. 기존 작업을 보존해야 하면 `open`으로 새 창을 연다.
+1. `tabs`로 작업할 탭을 고른다. 새 탭은 `{"op":"open","url":"about:blank"}`로 열고 반환된 탭 ID로 작업을 이어간다. “사이트 열어줘”는 선택된 탭에 `navigate`를 사용한다. “새 탭에서”라고 요청할 때만 `open`을 사용한다. “뒤로 가”, “앞으로 가”는 선택된 탭에서 각각 `back`, `forward`를 호출한다. `tabs`는 현재 탭을 조회하는 동작이다.
 2. `snapshot`의 `elements`에서 검색 입력의 이름과 역할을 확인하고 그 `ref`를 얻는다.
 3. `fill`로 검색어를 입력한다. `fill` 결과의 **새 스냅샷**에서 검색 버튼의 **새 ref**를 얻는다.
 4. 새 ref로 `click`하거나, 포커스된 입력창에서 `press`의 `Enter`를 사용한다.
@@ -230,7 +252,7 @@ MCP 성공 응답의 텍스트 content에는 결과 JSON이 들어 있다. `tabs
 {"op":"press","tab":1,"key":"Enter"}
 ```
 
-클릭과 Enter는 검색을 실행하는 대안이다. 결과를 확인하지 않고 둘 다 실행하지 않는다. `fill`은 기존 내용을 대체하고, 제출은 별도 클릭이나 Enter로 수행한다. `select`의 `value`에는 화면 표시 이름을 추측해 넣지 말고 스냅샷 `options`에 있는 실제 값을 쓴다. ref가 포함된 명령은 순차 실행하고, 앞선 결과를 받기 전에 다음 동작을 병렬로 보내지 않는다. 다른 클라이언트가 새 스냅샷을 만들면 기존 ref도 무효화될 수 있다.
+클릭과 Enter는 검색을 실행하는 대안이다. 결과를 확인하지 않고 둘 다 실행하지 않는다. `fill`은 기존 내용을 대체하고, 제출은 별도 클릭이나 Enter로 수행한다. `select`의 `value`에는 화면 표시 이름을 추측해 넣지 말고 스냅샷 `options`에 있는 실제 값을 쓴다. ref가 포함된 명령은 순차 실행하고, 앞선 결과를 받기 전에 다음 동작을 병렬로 보내지 않는다. Codex와 Claude의 ref는 MCP 연결별로 분리된다. 페이지 이동이나 DOM 교체 후에는 다시 읽는다.
 
 ### 실패했을 때의 판단 기준
 
@@ -244,7 +266,7 @@ MCP 성공 응답의 텍스트 content에는 결과 JSON이 들어 있다. `tabs
 | 브라우저에 연결할 수 없음 | 브라우저 실행 여부와 MCP의 `--data-dir` 일치를 확인한다. 접속할 수 없으면 사용자에게 원인을 설명한다. |
 | 요소를 찾을 수 없거나 결과가 잘림 | `screenshot`과 스크롤 뒤 새 스냅샷으로 확인한다. iframe·캔버스·닫힌 shadow root 등 현재 지원 범위도 점검한다. |
 
-별도의 `wait`, CSS 선택자 클릭, 좌표 클릭, 임의 JavaScript 실행 도구는 제공하지 않는다. 지원 명령·키·필수 인자는 위 **AI 작업 방식**의 표를 따른다. `close`는 지정한 창을, `shutdown`은 전체 브라우저를 닫으므로 사용자 작업에 필요한 경우에만 호출한다.
+별도의 `wait`, CSS 선택자 클릭, 좌표 클릭, 임의 JavaScript 실행 도구는 제공하지 않는다. 지원 명령·키·필수 인자는 위 **AI 작업 방식**의 표를 따른다. `close`는 지정한 탭을, `shutdown`은 전체 브라우저를 닫으므로 사용자 작업에 필요한 경우에만 호출한다.
 
 ## HTTP API
 
@@ -291,7 +313,7 @@ node scripts/smoke.mjs
 
 ## 현재 범위
 
-이 버전은 Windows에서 실제 동작하는 에이전트 브라우저의 기반이다. DOM 요약은 완전한 접근성 트리가 아니다. 본문은 16,000자, 요소는 600개까지 제공한다. 메인 문서와 열린 shadow root를 읽고 조작한다. iframe은 목록만 제공하며 내부 조작, 닫힌 shadow root, 캔버스 내부 의미 해석은 구현하지 않았다. 날짜·파일 입력, 업로드·다운로드 관리, 브라우저 권한·JS 대화상자 자동 처리, 모바일·다른 OS 패키징도 후속 범위다.
+이 버전은 Windows에서 실제 동작하는 에이전트 브라우저의 기반이다. DOM 요약은 완전한 접근성 트리가 아니다. 본문은 16,000자, 요소는 600개까지 제공한다. 메인 문서와 열린 shadow root를 읽고 조작한다. iframe은 목록만 제공하며 내부 조작, 닫힌 shadow root, 캔버스 내부 의미 해석은 구현하지 않았다. 날짜 입력, 네이티브 파일 선택창, 다운로드 관리, JS 대화상자 자동 처리, 모바일·다른 OS 패키징도 후속 범위다.
 
 탐색 동작은 현재 로드 완료를 기다린다(최대 10초). 이후에 비동기로 변경되는 페이지는 새 스냅샷으로 상태를 확인한다. 이미 실행된 동작이 로딩 대기 중 실패할 수 있으므로 오류 응답이 동작 취소를 뜻하지는 않는다.
 

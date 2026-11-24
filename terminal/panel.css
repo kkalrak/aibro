@@ -1,0 +1,5 @@
+* {box-sizing:border-box} body {margin:0;height:100vh;display:flex;flex-direction:column;background:#101419;color:#d8dee8;font:14px "Segoe UI",sans-serif;border-left:1px solid #404954}
+header {display:flex;align-items:center;gap:6px;padding:8px;background:#202832;flex-wrap:wrap} select,button {font:inherit;background:#293440;color:inherit;border:1px solid #526070;border-radius:4px;padding:4px} button {cursor:pointer} #width {margin-left:auto} p {margin:8px} main {flex:1;min-height:0;padding:4px}
+.terminal-view {height:100%} button[aria-selected="true"] {background:#375572;border-color:#8ebde2}
+
+nav {display:flex; background:#202832; padding:6px 8px 0; gap:3px} nav button {flex:1; min-width:0}

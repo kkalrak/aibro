@@ -19,3 +19,8 @@ unsafe extern "C" fn RunWinMain(
         Err(_) => 1,
     }
 }
+
+mod terminal;
+mod workspace;
+
+mod permissions;

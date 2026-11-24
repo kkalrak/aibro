@@ -1,7 +1,10 @@
 (() => {
   const token = __SNAPSHOT_TOKEN__;
   const state = {token, nodes: new Map()};
-  globalThis.__aibro = state;
+  const sessions = globalThis.__aibro ??= new Map();
+  sessions.delete(__SESSION__);
+  sessions.set(__SESSION__,state);
+  if (sessions.size > 64) sessions.delete(sessions.keys().next().value);
   const elements = [];
   const visible = el => {const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
   const clean = s => (s||'').replace(/\s+/g,' ').trim().slice(0,240);
@@ -20,6 +23,7 @@
       if(el.disabled||el.getAttribute('aria-disabled')==='true') item.disabled=true;
       if('checked' in el) item.checked=el.checked;
       if('value' in el && el.type!=='password') item.value=String(el.value).slice(0,240);
+      if(el.tagName==='INPUT') item.inputType=el.type;
       if(el.type==='password') item.value='[redacted]';
       if(el.href) item.href=el.href;
       if(el.tagName==='SELECT') item.options=Array.from(el.options).map(o=>({value:o.value,label:o.label,selected:o.selected}));

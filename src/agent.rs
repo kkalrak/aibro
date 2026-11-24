@@ -11,6 +11,22 @@ use std::{
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Tabs,
+    Switch {
+        tab: i32,
+    },
+    Upload {
+        tab: i32,
+        target: String,
+        files: Vec<std::path::PathBuf>,
+    },
+    Permissions {
+        tab: i32,
+    },
+    Permission {
+        tab: i32,
+        request: String,
+        allow: bool,
+    },
     Open {
         url: String,
     },
@@ -48,6 +64,9 @@ pub enum Command {
     Screenshot {
         tab: i32,
     },
+    Forward {
+        tab: i32,
+    },
     Back {
         tab: i32,
     },
@@ -62,12 +81,14 @@ pub enum Command {
 pub struct Agent {
     sender: mpsc::Sender<Work>,
     contexts: HashMap<i32, i64>,
+    pub session: String,
 }
 impl Agent {
     pub fn new(sender: mpsc::Sender<Work>) -> Self {
         Self {
             sender,
             contexts: HashMap::new(),
+            session: String::new(),
         }
     }
     fn ui(&self, op: UiOp) -> Result<Value> {
@@ -127,10 +148,12 @@ impl Agent {
         self.evaluate(
             tab,
             context,
-            include_str!("js/snapshot.js").replace(
-                "__SNAPSHOT_TOKEN__",
-                &serde_json::to_string(&uuid::Uuid::new_v4().to_string())?,
-            ),
+            include_str!("js/snapshot.js")
+                .replace("__SESSION__", &serde_json::to_string(&self.session)?)
+                .replace(
+                    "__SNAPSHOT_TOKEN__",
+                    &serde_json::to_string(&uuid::Uuid::new_v4().to_string())?,
+                ),
         )
     }
     fn target(&self, tab: i32, target: &str, body: &str) -> Result<Value> {
@@ -139,13 +162,52 @@ impl Agent {
             .get(&tab)
             .context("Call snapshot before using a target reference")?;
         let target = serde_json::to_string(target)?;
-        self.evaluate(tab,context,format!(r#"(()=>{{const id={target};const s=globalThis.__aibro;
+        self.evaluate(tab,context,format!(r#"(()=>{{const id={target};const s=globalThis.__aibro?.get({session});
             const el=s?.nodes.get(id);if(!el||!el.isConnected)throw Error('Stale reference; take a new snapshot');
             if(el.disabled||el.getAttribute('aria-disabled')==='true')throw Error('Target is disabled');
-            el.scrollIntoView({{block:'center',inline:'center'}});{body}}})()"#))
+            el.scrollIntoView({{block:'center',inline:'center'}});{body}}})()"#,session=serde_json::to_string(&self.session)?))
     }
     pub fn execute(&mut self, command: Command) -> Result<Value> {
         match command {
+            Command::Switch { tab } => self.ui(UiOp::Activate(tab)),
+            Command::Permissions { tab } => self.ui(UiOp::Permissions(tab)),
+            Command::Permission {
+                tab,
+                request,
+                allow,
+            } => self.ui(UiOp::Decide(tab, request, allow)),
+            Command::Upload { tab, target, files } => {
+                anyhow::ensure!(
+                    !files.is_empty() && files.iter().all(|f| f.is_absolute() && f.is_file()),
+                    "Supply absolute paths to existing files"
+                );
+                let multiple=self.target(tab,&target,"if(!(el instanceof HTMLInputElement)||el.type!=='file')throw Error('Expected file input');return el.multiple;")?;
+                anyhow::ensure!(
+                    files.len() == 1 || multiple == true,
+                    "This field accepts only one file"
+                );
+                let expr = format!(
+                    "globalThis.__aibro.get({}).nodes.get({})",
+                    serde_json::to_string(&self.session)?,
+                    serde_json::to_string(&target)?
+                );
+                let remote = self.cdp(
+                    tab,
+                    "Runtime.evaluate",
+                    json!({"expression":expr,"contextId":self.contexts[&tab]}),
+                )?;
+                let object = remote["result"]["objectId"]
+                    .as_str()
+                    .context("Stale file input")?;
+                let result = self.cdp(
+                    tab,
+                    "DOM.setFileInputFiles",
+                    json!({"objectId":object,"files":files}),
+                );
+                let _ = self.cdp(tab, "Runtime.releaseObject", json!({"objectId":object}));
+                result?;
+                self.snapshot(tab)
+            }
             Command::Tabs => self.ui(UiOp::List),
             Command::Open { url } => {
                 validate_url(&url)?;
@@ -234,17 +296,23 @@ impl Agent {
                 let v = self.cdp(tab, "Page.captureScreenshot", json!({"format":"png"}))?;
                 Ok(json!({"mime":"image/png","base64":v["data"]}))
             }
-            Command::Back { tab } => {
-                let h = self.cdp(tab, "Page.getNavigationHistory", json!({}))?;
-                let index = h["currentIndex"].as_i64().unwrap_or(0);
-                if index < 1 {
-                    bail!("No previous history entry")
-                }
-                self.cdp(
-                    tab,
-                    "Page.navigateToHistoryEntry",
-                    json!({"entryId":h["entries"][(index-1) as usize]["id"]}),
-                )?;
+            Command::Back { tab } | Command::Forward { tab } => {
+                let forward = matches!(command, Command::Forward { .. });
+                let history = self.cdp(tab, "Page.getNavigationHistory", json!({}))?;
+                let current = history["currentIndex"]
+                    .as_i64()
+                    .context("Missing history position")?;
+                let index = current + if forward { 1 } else { -1 };
+                let entry = usize::try_from(index)
+                    .ok()
+                    .and_then(|n| history["entries"].get(n))
+                    .and_then(|e| e["id"].as_i64())
+                    .context(if forward {
+                        "No forward history entry"
+                    } else {
+                        "No previous history entry"
+                    })?;
+                self.cdp(tab, "Page.navigateToHistoryEntry", json!({"entryId":entry}))?;
                 self.contexts.remove(&tab);
                 self.settle(tab)?;
                 self.snapshot(tab)
