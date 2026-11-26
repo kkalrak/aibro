@@ -51,7 +51,7 @@ fn size(cols: u16, rows: u16) -> PtySize {
     }
 }
 impl Session {
-    fn start(root: &Path, options: Start) -> Result<Self> {
+    fn start(root: &Path, kind: &str, options: Start) -> Result<Self> {
         let exe = std::env::current_exe()?.with_file_name("aibro-agent.exe");
         ensure!(exe.is_file(), "aibro-agent.exe 파일을 찾을 수 없습니다.");
         let workspace = root.join("agent-workspace").join("shared");
@@ -84,7 +84,26 @@ impl Session {
         cmd.env("AIBRO_MCP_CONFIG", config);
         let script = r#"function global:codex { & (Get-Command codex -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) -c "mcp_servers.aibro={command='aibro-agent.exe',env_vars=['AIBRO_DATA_DIR','AIBRO_FOLLOW_ACTIVE']}" @args }
 function global:claude { & (Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) --mcp-config $env:AIBRO_MCP_CONFIG @args }"#;
-        cmd.cwd(workspace);
+        let location_file = root.join(format!("{kind}-cwd.txt"));
+        let directory = std::fs::read_to_string(&location_file)
+            .ok()
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute() && p.is_dir());
+        cmd.cwd(directory.unwrap_or(workspace));
+        cmd.env("AIBRO_LOCATION_FILE", location_file);
+        let script = format!(
+            "{script}\n{}",
+            r#"$global:AibroOriginalPrompt = ${function:prompt}
+function global:prompt {
+    if ($PWD.Provider.Name -eq 'FileSystem' -and $global:AibroSavedLocation -cne $PWD.ProviderPath) {
+        try {
+            [IO.File]::WriteAllText($env:AIBRO_LOCATION_FILE, $PWD.ProviderPath)
+            $global:AibroSavedLocation = $PWD.ProviderPath
+        } catch {}
+    }
+    & $global:AibroOriginalPrompt
+}"#
+        );
         let path = std::env::var_os("PATH").unwrap_or_default();
         cmd.env(
             "PATH",
@@ -96,7 +115,7 @@ function global:claude { & (Get-Command claude -CommandType Application,External
         cmd.env("AIBRO_DATA_DIR", root);
         cmd.env("AIBRO_FOLLOW_ACTIVE", "1");
         cmd.arg("-NoLogo");
-        cmd.args(["-NoExit", "-Command", script]);
+        cmd.args(["-NoExit", "-Command", &script]);
         let pair = native_pty_system().openpty(size(options.cols, options.rows))?;
         let mut reader = pair.master.try_clone_reader()?;
         let writer = pair.master.take_writer()?;
@@ -151,9 +170,28 @@ fn action(
     root: &Path,
     panel_width: &AtomicUsize,
 ) -> Result<(Vec<u8>, bool)> {
+    if path == "/preferences" {
+        let file = root.join("terminal-settings.json");
+        if body.is_empty() {
+            return Ok((
+                match std::fs::read(file) {
+                    Ok(data) => data,
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => b"{}".to_vec(),
+                    Err(e) => return Err(e.into()),
+                },
+                false,
+            ));
+        }
+        let prefs: serde_json::Value = serde_json::from_slice(body)?;
+        ensure!(prefs.is_object(), "Invalid terminal settings");
+        let tmp = file.with_extension("tmp");
+        std::fs::write(&tmp, body)?;
+        std::fs::rename(tmp, file)?;
+        return Ok((Vec::new(), false));
+    }
     if path == "/width" {
         let width: usize = serde_json::from_slice(body)?;
-        ensure!([30, 50].contains(&width), "Invalid width");
+        ensure!([15, 30].contains(&width), "Invalid width");
         panel_width.store(width, Ordering::Relaxed);
         return Ok((Vec::new(), false));
     }
@@ -171,7 +209,7 @@ fn action(
             if let Some(session) = sessions.get(kind) {
                 session.master.resize(size(options.cols, options.rows))?;
             } else {
-                sessions.insert(kind.to_owned(), Session::start(root, options)?);
+                sessions.insert(kind.to_owned(), Session::start(root, kind, options)?);
             }
         }
         _ => {
@@ -215,12 +253,12 @@ pub fn serve(root: PathBuf) -> Result<Panel> {
     let authorization = format!("Bearer {token}");
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
-    let width = Arc::new(AtomicUsize::new(30));
+    let width = Arc::new(AtomicUsize::new(15));
     let panel_width = width.clone();
     std::thread::spawn(move || {
         let mut sessions = std::collections::BTreeMap::new();
         // Queue the first prompt while CEF creates its windows.
-        if let Ok(first) = Session::start(&root, Start { cols: 80, rows: 24 }) {
+        if let Ok(first) = Session::start(&root, "shell1", Start { cols: 80, rows: 24 }) {
             sessions.insert("shell1".to_owned(), first);
         }
         while !stopped.load(Ordering::Acquire) {

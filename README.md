@@ -34,7 +34,7 @@ Aibro를 다시 실행하면 별도의 창과 터미널이 열린다. 기본 데
 
 ## 오른쪽 에이전트 터미널 (소스 빌드)
 
-기본 창에서 왼쪽은 웹페이지, 오른쪽 30%는 xterm.js와 Windows ConPTY 기반 터미널이다. 폭 선택기에서 30%와 50%를 전환할 수 있다. 창이 열리면 오른쪽에 PowerShell 프롬프트가 표시된다. PATH에서 PowerShell 7을 먼저 찾고, 없으면 Windows PowerShell을 사용한다. 오른쪽에는 **PowerShell 1·2·3** 탭이 있고 각 탭은 처음 선택할 때 독립된 셸을 시작한다. 빈 프롬프트에서 **Codex**, **Claude**, **OpenCode** 버튼을 누르면 선택한 셸에 MCP 설정을 포함한 실행 명령이 입력된다. Codex는 `-c`, Claude는 `--mcp-config`, OpenCode는 `OPENCODE_CONFIG`로 현재 창의 Aibro 연결을 지정한다. Enter를 누르면 해당 CLI가 실행된다. 세 버튼 모두 해당 CLI 실행에만 MCP 연결을 적용한다. OpenCode 종료 시 기존 `OPENCODE_CONFIG` 값을 복원한다. 탭을 바꿔도 각 셸의 화면과 작업이 유지된다. 첫 실행에 CLI가 작업 폴더나 MCP 도구의 신뢰 여부를 물을 수 있다. 일반 CLI와 동일하게 방향키와 Enter로 답한다.
+기본 창에서 왼쪽은 웹페이지, 오른쪽 15%는 xterm.js와 Windows ConPTY 기반 터미널이다. 너비 버튼에는 현재 비율이 표시되며, 누를 때마다 15%와 30% 사이에서 전환된다. 창이 열리면 오른쪽에 PowerShell 프롬프트가 표시된다. PATH에서 PowerShell 7을 먼저 찾고, 없으면 Windows PowerShell을 사용한다. 오른쪽에는 **PS_1**, **PS_2**, **PS_3** 탭이 있고 각 탭은 처음 선택할 때 독립된 셸을 시작한다. 빈 프롬프트에서 **Codex**, **Claude**, **OpenCode** 버튼을 누르면 선택한 셸에 MCP 설정을 포함한 실행 명령을 입력하고 자동으로 Enter를 보내 해당 CLI를 실행한다. Codex는 `-c`, Claude는 `--mcp-config`, OpenCode는 `OPENCODE_CONFIG`로 현재 창의 Aibro 연결을 지정한다. 세 버튼 모두 해당 CLI 실행에만 MCP 연결을 적용한다. OpenCode 종료 시 기존 `OPENCODE_CONFIG` 값을 복원한다. 탭을 바꿔도 각 셸의 화면과 작업이 유지된다. 같은 데이터 폴더로 다시 실행하면 PS 탭마다 마지막 PowerShell 프롬프트의 작업 폴더와 자동 입력 프롬프트·대기 시간을 복원한다. 폴더가 없어졌으면 기본 작업 폴더에서 시작한다. 마지막으로 선택한 PS 탭, 터미널 너비, 창 크기와 최대화 상태도 복원한다. 새 셸에서 자동 입력은 정지 상태로 시작한다. 첫 실행에 CLI가 작업 폴더나 MCP 도구의 신뢰 여부를 물을 수 있다. 일반 CLI와 동일하게 방향키와 Enter로 답한다.
 
 사용할 CLI는 먼저 설치해 PowerShell의 PATH에서 실행할 수 있게 한다. Aibro는 내장 셸을 시작할 때 현재 실행 파일 위치로 MCP 설정을 다시 만든다. 포터블 폴더를 옮긴 뒤에도 내장 버튼에서는 경로를 직접 수정할 필요가 없다.
 

@@ -100,7 +100,7 @@ impl Drop for Host {
     }
 }
 impl Host {
-    fn new() -> Result<Self> {
+    fn new(size: (i32, i32, bool)) -> Result<Self> {
         unsafe {
             let instance = GetModuleHandleW(std::ptr::null());
             let name = w!("AibroWorkspace");
@@ -128,15 +128,15 @@ impl Host {
                 WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
                 CW_USEDEFAULT,
                 CW_USEDEFAULT,
-                1280,
-                840,
+                size.0,
+                size.1,
                 null_mut(),
                 null_mut(),
                 instance,
                 std::ptr::null(),
             );
             ensure!(!hwnd.is_null(), "Could not create workspace window");
-            ShowWindow(hwnd, SW_SHOW);
+            ShowWindow(hwnd, if size.2 { SW_SHOWMAXIMIZED } else { SW_SHOW });
             Ok(Self(hwnd))
         }
     }
@@ -145,6 +145,8 @@ thread_local! {
     static WORKSPACE:RefCell<Option<Workspace>>=const { RefCell::new(None) };
 }
 struct Workspace {
+    size_file: PathBuf,
+    saved_size: (i32, i32, bool),
     host: Host,
     strip: HWND,
     indicator: HWND,
@@ -251,7 +253,13 @@ fn toolbar_button(
     }
 }
 pub fn start(url: &str, root: PathBuf, client: Client) -> Result<()> {
-    let host = Host::new()?;
+    let size_file = root.join("window-size.json");
+    let saved_size = std::fs::read(&size_file)
+        .ok()
+        .and_then(|data| serde_json::from_slice::<(i32, i32, bool)>(&data).ok())
+        .filter(|(w, h, _)| *w > 0 && *h > 0)
+        .unwrap_or((1280, 840, false));
+    let host = Host::new(saved_size)?;
     unsafe {
         InitCommonControlsEx(&INITCOMMONCONTROLSEX {
             dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as _,
@@ -323,6 +331,8 @@ pub fn start(url: &str, root: PathBuf, client: Client) -> Result<()> {
     .context("Cannot create terminal pane")?;
     WORKSPACE.with(|s| {
         *s.borrow_mut() = Some(Workspace {
+            size_file,
+            saved_size,
             host,
             strip,
             indicator,
@@ -540,6 +550,29 @@ pub fn tick(is_open: impl Fn(i32) -> bool) {
         let switched = w.active != Some(id);
         let dims = (id, width, height, split);
         if w.last != dims {
+            let mut placement = WINDOWPLACEMENT {
+                length: std::mem::size_of::<WINDOWPLACEMENT>() as u32,
+                ..Default::default()
+            };
+            if unsafe {
+                IsIconic(w.host.0) == 0 && GetWindowPlacement(w.host.0, &mut placement) != 0
+            } {
+                let r = placement.rcNormalPosition;
+                let size = (
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    placement.showCmd == SW_SHOWMAXIMIZED as u32,
+                );
+                if size != w.saved_size {
+                    let tmp = w.size_file.with_extension("tmp");
+                    if std::fs::write(&tmp, serde_json::to_vec(&size).unwrap_or_default())
+                        .and_then(|_| std::fs::rename(&tmp, &w.size_file))
+                        .is_ok()
+                    {
+                        w.saved_size = size;
+                    }
+                }
+            }
             unsafe {
                 MoveWindow(w.back, 2, 35, 32, 25, 1);
                 MoveWindow(w.forward, 36, 35, 32, 25, 1);
