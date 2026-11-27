@@ -249,11 +249,34 @@ impl Agent {
                 self.snapshot(tab)
             }
             Command::Fill { tab, target, text } => {
-                self.target(tab,&target,r#"if(el.readOnly)throw Error('Target is read only');
+                let preparation = r#"if(el.readOnly)throw Error('Target is read only');
                     if(!(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement||el.isContentEditable))throw Error('Target is not editable');
+                    if(el instanceof HTMLInputElement && ['date','month'].includes(el.type)) return false;
                     if(el instanceof HTMLInputElement&&!['text','search','email','url','tel','password'].includes(el.type))throw Error('Input type is not supported by fill');
-                    el.focus();if(el.isContentEditable){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}else{el.select()}return true;"#)?;
-                self.cdp(tab, "Input.insertText", json!({"text":text}))?;
+                    el.focus();if(el.isContentEditable){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}else{el.select()}return true;"#;
+                if self.target(tab, &target, preparation)? == true {
+                    self.cdp(tab, "Input.insertText", json!({"text":text}))?;
+                } else {
+                    let set_value = r#"                    if(el instanceof HTMLInputElement && ['date','month'].includes(el.type)){
+                        if(el.readOnly)throw Error('Target is read only');
+                        const value = __VALUE__;
+                        const probe = el.cloneNode(false);
+                        probe.value = value;
+                        if(probe.value !== value || !probe.validity.valid) throw Error('Invalid value for '+el.type+' input');
+                        el.focus();
+                        el.value = value;
+                        el.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
+                        el.dispatchEvent(new Event('change',{bubbles:true}));
+                        if(!el.isConnected || el.value !== value) throw Error('Date or month value changed; take a new snapshot');
+                        return true;
+                    }
+throw Error('Input type changed');"#;
+                    self.target(
+                        tab,
+                        &target,
+                        &set_value.replace("__VALUE__", &serde_json::to_string(&text)?),
+                    )?;
+                }
                 self.snapshot(tab)
             }
             Command::Select { tab, target, value } => {

@@ -9,3 +9,4 @@ button:disabled {opacity:.5;cursor:default}
 dialog {max-width:90%;background:#202832;color:#d8dee8;border:1px solid #526070;border-radius:4px}
 dialog input {display:block;width:100%;margin:8px 0}
 #copy-notice {position:fixed;inset:auto 0 8px;margin:0 auto;width:max-content;padding:4px 10px;border:0;border-radius:4px;background:#293440;color:#d8dee8;pointer-events:none}
+.launch-mode {display:inline-flex;align-items:center;gap:2px;min-height:26px;cursor:pointer}

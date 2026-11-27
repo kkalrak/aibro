@@ -127,7 +127,10 @@ const OPS: &[(&str, &str)] = &[
     ),
     ("snapshot", "Read page and refresh this client's refs."),
     ("click", "Click target."),
-    ("fill", "Fill target with text."),
+    (
+        "fill",
+        "Fill target with text, a date (YYYY-MM-DD), or a month (YYYY-MM).",
+    ),
     ("select", "Select option value in target."),
     ("press", "Send key."),
     ("scroll", "Scroll x/y."),

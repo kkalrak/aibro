@@ -1,7 +1,8 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/xterm.css"><link rel="stylesheet" href="/panel.css"><title>Aibro 터미널</title></head><body>
 <nav role="tablist" aria-label="PowerShell"><button role="tab" data-view="shell1">PS_1</button><button role="tab" data-view="shell2">PS_2</button><button role="tab" data-view="shell3">PS_3</button></nav>
-<header><button data-command="codex" title="현재 셸에서 Codex 실행">Codex</button><button data-command="claude" title="현재 셸에서 Claude 실행">Claude</button><button data-command="opencode" title="현재 셸에서 OpenCode 실행">OpenCode</button><button id="width" type="button" title="터미널 너비 전환">15%</button></header>
+<header><label class="launch-mode" title="YOLO 실행 · 다음 에이전트 실행 시 승인 생략"><input id="launch-yolo" type="checkbox" aria-label="YOLO 실행 (다음 실행 시 승인 생략)"></label><button data-command="codex" title="현재 셸에서 Codex 실행">Codex</button><button data-command="claude" title="현재 셸에서 Claude 실행">Claude</button><button data-command="opencode" title="현재 셸에서 OpenCode 실행">OpenCode</button><button id="width" type="button" title="터미널 너비 전환">15%</button></header>
 <section id="automation" aria-label="자동 입력">
+
   <button id="start-auto">시작</button><button id="stop-auto">정지</button><button id="settings">설정</button>
   <span id="auto-status" role="status"></span>
 </section>

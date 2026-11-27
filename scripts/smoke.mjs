@@ -18,6 +18,8 @@ const fixture=http.createServer((req,res)=>{
   if(req.url==='/next'){res.end('<title>Next</title><h1>Destination reached</h1>');return;}
   res.end(`<!doctype html><title>Aibro fixture</title><style>body{font:18px sans-serif;padding:24px}a{display:inline-block}button,input,select{margin:8px;padding:8px}#covered{position:relative}#cover{position:absolute;inset:0;background:#888;z-index:2}</style>
   <h1>Agent test page</h1><label>Name <input id=name></label><label>Secret <input type=password value=never-log-me></label>
+  <label>Date <input type=date onchange="result.textContent=this.value"></label>
+  <label>Month <input type=month onchange="result.textContent=this.value"></label>
   <button id=save onclick="document.querySelector('#result').textContent=document.querySelector('#name').value+':'+event.isTrusted">Save</button>
   <input type=file onchange="document.querySelector('#result').textContent='attached '+this.files[0].name"><button onclick="navigator.geolocation.getCurrentPosition(()=>{},()=>{})">Request location</button><output id=result></output><button disabled>Disabled</button>
   <span id=covered><button>Covered</button><span id=cover></span></span>
@@ -36,6 +38,14 @@ try{
   const stale=target('Save');page=await call({op:'fill',tab,target:target('Name'),text:'안녕 AI browser'});
   assert.equal(page.elements.find(e=>e.name==='Name').value,'안녕 AI browser');checks++;
   assert.match(await call({op:'click',tab,target:stale},false),/Stale reference/);
+  for(const [name,text,invalid] of [['Date','2026-11-24','2026-02-30'],['Month','2026-11','2026-13']]){
+    page=await call({op:'fill',tab,target:target(name),text});
+    assert.equal(page.elements.find(e=>e.name===name).value,text);
+    assert.ok(page.text.includes(text));
+    assert.match(await call({op:'fill',tab,target:target(name),text:invalid},false),/Invalid value/);
+    page=await call({op:'snapshot',tab});
+    assert.equal(page.elements.find(e=>e.name===name).value,text);
+  }
   page=await call({op:'click',tab,target:target('Save')});assert.ok(page.text.includes('안녕 AI browser:true'));checks++;
   assert.match(await call({op:'click',tab,target:target('Disabled')},false),/disabled/);
   assert.match(await call({op:'click',tab,target:target('Covered')},false),/covered/);

@@ -248,11 +248,23 @@ const launchCommands = {
   claude: `& (Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) --mcp-config "$env:AIBRO_MCP_CONFIG"`,
   opencode: `& { $previous = $env:OPENCODE_CONFIG; try { $env:OPENCODE_CONFIG = Join-Path $env:AIBRO_DATA_DIR 'terminal-opencode.json'; opencode } finally { $env:OPENCODE_CONFIG = $previous } }`,
 };
+const launchYolo = document.querySelector('#launch-yolo');
+function agentCommand(name, yolo) {
+  const command = launchCommands[name];
+  if (!yolo) return command;
+  if (name === 'codex') return command + ' --dangerously-bypass-approvals-and-sandbox';
+  if (name === 'claude') return command + ' --dangerously-skip-permissions';
+  // A child PowerShell scopes OpenCode's permission settings to this launch.
+  const setup = `if ((opencode --version) -match '^1\\.') { $env:OPENCODE_PERMISSION = '{"*":"allow"}' } else { $env:OPENCODE_CLI_CONFIG_CONTENT = '{"session":{"permissions":"autoaccept"}}' }`;
+  return `& (Get-Process -Id $PID).Path -NoProfile -Command { ${setup}; ${command} }`;
+}
 for (const button of commands) button.onclick = () => {
   const view = active;
   if (!view?.running) return;
+  const line = agentCommand(button.dataset.command, launchYolo.checked);
+  launchYolo.checked = false;
   view.lastActivity = performance.now();
-  view.queue = view.queue.then(() => submitLine(view, launchCommands[button.dataset.command]))
+  view.queue = view.queue.then(() => submitLine(view, line))
     .catch(error => report(view, error.message));
   view.term.focus();
 };
