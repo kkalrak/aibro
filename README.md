@@ -79,7 +79,7 @@ rustup override set stable-x86_64-pc-windows-msvc
 .\scripts\call.ps1 '{"op":"snapshot","tab":1}'
 ```
 
-실행 번들은 `target/bundle/`에 있다. `scripts/run.ps1`을 사용하면 프로필·연결 정보·로그가 프로젝트의 `.aibro/`에 저장된다. 실행 파일을 직접 실행하면 실행 파일 옆 `.aibro/`를 쓴다. 별도 저장 위치는 `--aibro-data-dir=<절대 경로>`로 지정한다. CEF의 Windows 재실행 과정에서도 유지되도록 스크립트는 이 인자를 전달한다.
+실행 번들은 `target/bundle/`에 있다. `scripts/run.ps1`을 사용하면 프로필·연결 정보·로그가 프로젝트의 `.aibro/`에 저장된다. 실행 파일을 직접 실행하면 실행 파일 옆 `.aibro/`를 쓴다. 별도 저장 위치는 `--aibro-data-dir=<절대 경로>`로 지정한다. 브라우저는 이 데이터 폴더의 `profile`에 지속 쿠키를 저장한다. 같은 프로필로 다시 실행해도 사이트의 세션 만료 또는 재인증 정책은 적용된다. CEF의 Windows 재실행 과정에서도 유지되도록 스크립트는 이 인자를 전달한다.
 
 개발용 비최적화 빌드는 `scripts/build.ps1`을 인자 없이 실행한다. 두 모드 모두 `target/bundle/`에 결과를 쓰므로, 실행 중인 번들을 닫고 빌드한다. 다운로드한 CEF는 `%LOCALAPPDATA%\aibro\cef`에 캐시한다.
 
@@ -124,21 +124,23 @@ rustup override set stable-x86_64-pc-windows-msvc
 | switch | tab | 선택한 탭 ID |
 | open | url | 새 탭 ID와 page |
 | navigate | tab, url | 스냅샷 |
-| snapshot | tab | 스냅샷 |
-| click | tab, target | 스냅샷 |
-| fill | tab, target, text | 스냅샷 |
+| snapshot | tab, interactive_only, root, max_chars(본문), options_limit, omit_text (선택) | 스냅샷 |
+| click | tab, target 또는 뷰포트 CSS 픽셀 x, y | 스냅샷 |
+| eval | tab, script | 페이지에서 실행한 식의 JSON 결과 |
+| fill | tab, target, text, replace, verify, retry (선택) | 스냅샷 |
 | select | tab, target, value | 스냅샷 |
 | upload | tab, target, files | 파일 첨부 후 스냅샷 |
 | permissions | tab | 권한 요청 대기 시작 및 목록 조회 |
 | permission | tab, request, allow | 권한 요청 응답 결과 |
-| press | tab, key | 스냅샷 |
+| type | tab, text | 포커스된 요소에 문자 입력 후 스냅샷 |
+| press | tab, key, modifiers (선택) | 스냅샷 |
 | scroll | tab, y, x(선택) | 스냅샷 |
 | screenshot | tab | PNG base64 |
 | back / forward / reload | tab | 스냅샷 |
 | close | tab | 종료 요청 확인 |
 | shutdown | 없음 | 전체 종료 요청 확인 |
 
-`press`는 Enter, Tab, Escape, Backspace, Delete, ArrowLeft, ArrowUp, ArrowRight, ArrowDown을 지원한다. URL은 HTTP(S)와 `about:blank`만 받는다. 알 수 없는 필드는 오류다. 실패한 동작은 자동 재시도하지 않는다. 전송·결제 등의 중복 실행을 막기 위해 현재 페이지를 읽고 다시 판단한다.
+`press`는 Enter, Tab, Escape, Backspace, Delete, ArrowLeft, ArrowUp, ArrowRight, ArrowDown과 영문·숫자 키를 지원한다. 조합 키는 예를 들어 `"key":"a","modifiers":["Control"]`로 보낸다. URL은 HTTP(S)와 `about:blank`만 받는다. 알 수 없는 필드는 오류다. `fill(verify:true)`는 입력 직후 값을 검사한다. `retry:true`는 같은 요소가 연결된 상태에서 값이 다를 때 한 번 더 교체한다. `click(refresh_on_stale:true)`는 오래된 참조라면 클릭하지 않고 새 스냅샷을 반환한다. 전송·결제 등의 중복 실행을 막기 위해 현재 페이지를 읽고 다시 판단한다.
 
 ## MCP 설명과 연결
 
@@ -197,7 +199,7 @@ AI에게는 예를 들어 “Aibro로 열린 탭을 확인하고 현재 페이�
 - 브라우저 연결 거부: 창이 종료됐거나 예전 연결 정보일 수 있다. 브라우저를 다시 실행하면 새 포트와 인증 토큰을 자동으로 기록한다.
 - 서버 실행 후 화면이 멈춘 것처럼 보임: `aibro-agent.exe`의 기본 모드는 MCP 서버다. 터미널에서 단발성 호출을 하려면 `--call`을 사용한다.
 - `libcef.dll` 등 실행 파일 누락: ZIP 전체를 다시 압축 해제하고 파일들을 같은 폴더에 둔다.
-- 오래된 ref 오류: 새 `snapshot`을 읽고 새 ref로 작업한다. iframe 내부 조작 등 지원하지 않는 기능은 아래 현재 범위를 참고한다.
+- 오래된 ref 오류: 새 `snapshot`을 읽고 새 ref로 작업한다. 교차 출처 iframe 내부 조작 등 지원하지 않는 기능은 아래 현재 범위를 참고한다.
 
 같은 Rust 실행 파일은 CLI로도 쓸 수 있다.
 
@@ -282,7 +284,7 @@ MCP 성공 응답의 텍스트 content에는 결과 JSON이 들어 있다. `tabs
 | 브라우저에 연결할 수 없음 | 브라우저 실행 여부와 MCP의 `--data-dir` 일치를 확인한다. 접속할 수 없으면 사용자에게 원인을 설명한다. |
 | 요소를 찾을 수 없거나 결과가 잘림 | `screenshot`과 스크롤 뒤 새 스냅샷으로 확인한다. iframe·캔버스·닫힌 shadow root 등 현재 지원 범위도 점검한다. |
 
-별도의 `wait`, CSS 선택자 클릭, 좌표 클릭, 임의 JavaScript 실행 도구는 제공하지 않는다. 지원 명령·키·필수 인자는 위 **AI 작업 방식**의 표를 따른다. `close`는 지정한 탭을, `shutdown`은 전체 브라우저를 닫으므로 사용자 작업에 필요한 경우에만 호출한다.
+별도의 `wait`와 CSS 선택자 클릭 도구는 제공하지 않는다. 지원 명령·키·필수 인자는 위 **AI 작업 방식**의 표를 따른다. `close`는 지정한 탭을, `shutdown`은 전체 브라우저를 닫으므로 사용자 작업에 필요한 경우에만 호출한다.
 
 ## HTTP API
 
@@ -316,7 +318,7 @@ API는 127.0.0.1에만 바인딩하고 Origin 헤더가 있는 요청은 거부�
 - `src/bin/aibro-agent.rs`: 브라우저와 분리된 MCP / CLI 전송 계층.
 - `src/bin/bundle.rs`: cef-rs 공식 Windows 번들러 사용.
 
-CEF 객체는 UI 스레드에만 둔다. 네트워크 스레드는 채널로 요청하고, DevTools 응답은 명령 ID로 매칭한다. UI 작업과 CDP 대기에는 만료 시간이 있다. 참조 없는 임의 JavaScript 실행은 외부 프로토콜에 제공하지 않는다.
+CEF 객체는 UI 스레드에만 둔다. 네트워크 스레드는 채널로 요청하고, DevTools 응답은 명령 ID로 매칭한다. UI 작업과 CDP 대기에는 만료 시간이 있다. `eval`은 지정한 탭의 페이지 컨텍스트에서 실행한다. 로그인된 사이트에 대한 권한도 적용된다.
 
 ```powershell
 # build.ps1과 동일한 CEF 캐시 사용
@@ -329,7 +331,7 @@ node scripts/smoke.mjs
 
 ## 현재 범위
 
-이 버전은 Windows에서 실제 동작하는 에이전트 브라우저의 기반이다. DOM 요약은 완전한 접근성 트리가 아니다. 본문은 16,000자, 요소는 600개까지 제공한다. 메인 문서와 열린 shadow root를 읽고 조작한다. iframe은 목록만 제공하며 내부 조작, 닫힌 shadow root, 캔버스 내부 의미 해석은 구현하지 않았다. 네이티브 달력 팝업 조작, 네이티브 파일 선택창, 다운로드 관리, JS 대화상자 자동 처리, 모바일·다른 OS 패키징도 후속 범위다.
+이 버전은 Windows에서 실제 동작하는 에이전트 브라우저의 기반이다. DOM 요약은 완전한 접근성 트리가 아니다. 본문은 16,000자, 요소는 600개까지 제공한다. 메인 문서와 열린 shadow root를 읽고 조작한다. 같은 출처의 iframe 내부 요소를 참조할 수 있다. 교차 출처 iframe 내부 조작, 닫힌 shadow root, 캔버스 내부 의미 해석은 구현하지 않았다. 네이티브 달력 팝업 조작, 네이티브 파일 선택창, 다운로드 관리, JS 대화상자 자동 처리, 모바일·다른 OS 패키징도 후속 범위다.
 
 탐색 동작은 현재 로드 완료를 기다린다(최대 10초). 이후에 비동기로 변경되는 페이지는 새 스냅샷으로 상태를 확인한다. 이미 실행된 동작이 로딩 대기 중 실패할 수 있으므로 오류 응답이 동작 취소를 뜻하지는 않는다.
 

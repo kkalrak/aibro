@@ -18,6 +18,7 @@ const fixture=http.createServer((req,res)=>{
   if(req.url==='/next'){res.end('<title>Next</title><h1>Destination reached</h1>');return;}
   res.end(`<!doctype html><title>Aibro fixture</title><style>body{font:18px sans-serif;padding:24px}a{display:inline-block}button,input,select{margin:8px;padding:8px}#covered{position:relative}#cover{position:absolute;inset:0;background:#888;z-index:2}</style>
   <h1>Agent test page</h1><label>Name <input id=name></label><label>Secret <input type=password value=never-log-me></label>
+  <iframe title="Editor" srcdoc="<label>Frame text<input value='old'></label>"></iframe>
   <label>Date <input type=date onchange="result.textContent=this.value"></label>
   <label>Month <input type=month onchange="result.textContent=this.value"></label>
   <button id=save onclick="document.querySelector('#result').textContent=document.querySelector('#name').value+':'+event.isTrusted">Save</button>
@@ -35,7 +36,23 @@ try{
   let page=opened.page;
   const target=name=>{const el=page.elements.find(e=>e.name===name);assert.ok(el,`Missing ${name}`);return el.ref;};
   assert.equal(page.title,'Aibro fixture');assert.ok(page.elements.some(e=>e.name==='Shadow action'));assert.ok(!JSON.stringify(page).includes('never-log-me'));checks++;
+  page=await call({op:'snapshot',tab,omit_text:true,interactive_only:true,options_limit:0});
+  assert.equal(page.text,undefined);
+  assert.deepEqual(page.elements.find(e=>e.role==='combobox').options,[]);
+  page=await call({op:'fill',tab,target:target('Frame text'),replace:true,text:'frame'});
+  assert.equal(page.elements.find(e=>e.name==='Frame text').value,'frame');
+  page=await call({op:'click',tab,target:target('Frame text')});
+  page=await call({op:'press',tab,key:'a',modifiers:['Control']});
+  page=await call({op:'type',tab,text:'한글'});
+  assert.equal(page.elements.find(e=>e.name==='Frame text').value,'한글');
   const stale=target('Save');page=await call({op:'fill',tab,target:target('Name'),text:'안녕 AI browser'});
+  const recovered=await call({op:'click',tab,target:stale,refresh_on_stale:true});
+  assert.equal(recovered.clicked,false);
+  page=recovered.page;
+  page=await call({op:'fill',tab,target:target('Name'),text:'안녕 AI browser',verify:true,retry:true});
+  const point=await call({op:'eval',tab,script:"const b=document.getElementById('save'); b.scrollIntoView(); const r=b.getBoundingClientRect(); ({x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2)})"});
+  page=await call({op:'click',tab,...point});
+  assert.ok(page.text.includes('안녕 AI browser:true'));
   assert.equal(page.elements.find(e=>e.name==='Name').value,'안녕 AI browser');checks++;
   assert.match(await call({op:'click',tab,target:stale},false),/Stale reference/);
   for(const [name,text,invalid] of [['Date','2026-11-24','2026-02-30'],['Month','2026-11','2026-13']]){

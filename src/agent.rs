@@ -7,10 +7,25 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
+#[derive(Deserialize, serde::Serialize, Debug, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SnapshotOptions {
+    #[serde(default)]
+    interactive_only: bool,
+    root: Option<String>,
+    max_chars: Option<usize>,
+    options_limit: Option<usize>,
+    #[serde(default)]
+    omit_text: bool,
+}
 #[derive(Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     Tabs,
+    Eval {
+        tab: i32,
+        script: String,
+    },
     Switch {
         tab: i32,
     },
@@ -36,12 +51,23 @@ pub enum Command {
     },
     Snapshot {
         tab: i32,
+        #[serde(flatten)]
+        options: SnapshotOptions,
     },
     Click {
+        #[serde(default)]
+        refresh_on_stale: bool,
         tab: i32,
-        target: String,
+        target: Option<String>,
+        x: Option<u32>,
+        y: Option<u32>,
     },
     Fill {
+        replace: Option<bool>,
+        #[serde(default)]
+        verify: bool,
+        #[serde(default)]
+        retry: bool,
         tab: i32,
         target: String,
         text: String,
@@ -54,6 +80,12 @@ pub enum Command {
     Press {
         tab: i32,
         key: String,
+        #[serde(default)]
+        modifiers: Vec<String>,
+    },
+    Type {
+        tab: i32,
+        text: String,
     },
     Scroll {
         tab: i32,
@@ -132,6 +164,9 @@ impl Agent {
         }
     }
     fn snapshot(&mut self, tab: i32) -> Result<Value> {
+        self.snapshot_with(tab, SnapshotOptions::default())
+    }
+    fn snapshot_with(&mut self, tab: i32, options: SnapshotOptions) -> Result<Value> {
         let tree = self.cdp(tab, "Page.getFrameTree", json!({}))?;
         let frame = tree["frameTree"]["frame"]["id"]
             .as_str()
@@ -153,7 +188,8 @@ impl Agent {
                 .replace(
                     "__SNAPSHOT_TOKEN__",
                     &serde_json::to_string(&uuid::Uuid::new_v4().to_string())?,
-                ),
+                )
+                .replace("__OPTIONS__", &serde_json::to_string(&options)?),
         )
     }
     fn target(&self, tab: i32, target: &str, body: &str) -> Result<Value> {
@@ -164,6 +200,10 @@ impl Agent {
         let target = serde_json::to_string(target)?;
         self.evaluate(tab,context,format!(r#"(()=>{{const id={target};const s=globalThis.__aibro?.get({session});
             const el=s?.nodes.get(id);if(!el||!el.isConnected)throw Error('Stale reference; take a new snapshot');
+            const doc=el.ownerDocument, win=doc.defaultView;
+            let ancestor=win;
+            while(ancestor!==window){{const frame=ancestor?.frameElement;if(!frame?.isConnected||frame.contentDocument!==ancestor.document)throw Error('Stale reference; take a new snapshot');frame.scrollIntoView({{block:'nearest'}});ancestor=frame.ownerDocument.defaultView;}}
+            const {{HTMLInputElement,HTMLSelectElement,HTMLTextAreaElement,Event}}=win;
             if(el.disabled||el.getAttribute('aria-disabled')==='true')throw Error('Target is disabled');
             el.scrollIntoView({{block:'center',inline:'center'}});{body}}})()"#,session=serde_json::to_string(&self.session)?))
     }
@@ -208,6 +248,11 @@ impl Agent {
                 result?;
                 self.snapshot(tab)
             }
+            Command::Eval { tab, script } => {
+                let result=self.cdp(tab,"Runtime.evaluate",json!({"expression":script,"returnByValue":true,"awaitPromise":true,"timeout":5000}))?;
+                anyhow::ensure!(result["exceptionDetails"].is_null(), "Page script failed");
+                Ok(result["result"]["value"].clone())
+            }
             Command::Tabs => self.ui(UiOp::List),
             Command::Open { url } => {
                 validate_url(&url)?;
@@ -226,11 +271,43 @@ impl Agent {
                 self.settle(tab)?;
                 self.snapshot(tab)
             }
-            Command::Snapshot { tab } => self.snapshot(tab),
-            Command::Click { tab, target } => {
-                let point=self.target(tab,&target,r#"const r=el.getBoundingClientRect();const x=Math.max(0,r.left)+Math.min(r.width,innerWidth-Math.max(0,r.left))/2;
-                    const y=Math.max(0,r.top)+Math.min(r.height,innerHeight-Math.max(0,r.top))/2;
-                    let hit=el.getRootNode().elementFromPoint(x,y);if(hit!==el&&!el.contains(hit))throw Error('Target is covered or outside viewport');return {x,y};"#)?;
+            Command::Snapshot { tab, options } => self.snapshot_with(tab, options),
+            Command::Click {
+                tab,
+                target,
+                x,
+                y,
+                refresh_on_stale,
+            } => {
+                let point = match (target,x,y) {
+                (Some(target),None,None) => {
+                self.target(tab,&target,r#"const r=el.getBoundingClientRect();let x=Math.max(0,r.left)+Math.min(r.width,win.innerWidth-Math.max(0,r.left))/2;
+                    let y=Math.max(0,r.top)+Math.min(r.height,win.innerHeight-Math.max(0,r.top))/2;
+                    let hit=el.getRootNode().elementFromPoint(x,y);if(hit!==el&&!el.contains(hit))throw Error('Target is covered or outside viewport');let view=win;
+                    while(view!==window){
+                        const frame=view.frameElement, box=frame.getBoundingClientRect();
+                        x=box.left+(x+frame.clientLeft)*box.width/frame.offsetWidth;
+                        y=box.top+(y+frame.clientTop)*box.height/frame.offsetHeight;
+                        if(frame.getRootNode().elementFromPoint(x,y)!==frame)throw Error('Frame is covered or outside viewport');
+                        view=frame.ownerDocument.defaultView;
+                    }
+                    return {x,y};"#) },
+                (None,Some(x),Some(y)) => {
+                    let metrics=self.cdp(tab,"Page.getLayoutMetrics",json!({}))?;
+                    let viewport=&metrics["cssVisualViewport"];
+                    anyhow::ensure!(f64::from(x)<viewport["clientWidth"].as_f64().unwrap_or_default() && f64::from(y)<viewport["clientHeight"].as_f64().unwrap_or_default(),"Coordinates outside viewport");
+                    Ok(json!({"x":x,"y":y}))
+                },
+                _ => bail!("Supply a target or both viewport coordinates"),
+                };
+                let point = match point {
+                    Err(err) if refresh_on_stale && err.to_string().contains("Stale reference") => {
+                        return Ok(
+                            json!({"clicked":false,"reason":"stale_reference","page":self.snapshot(tab)?}),
+                        );
+                    }
+                    other => other?,
+                };
                 let x = point["x"].as_f64().context("No target x")?;
                 let y = point["y"].as_f64().context("No target y")?;
                 self.cdp(
@@ -248,14 +325,51 @@ impl Agent {
                 self.settle(tab)?;
                 self.snapshot(tab)
             }
-            Command::Fill { tab, target, text } => {
+            Command::Fill {
+                tab,
+                target,
+                text,
+                replace,
+                verify,
+                retry,
+            } => {
                 let preparation = r#"if(el.readOnly)throw Error('Target is read only');
                     if(!(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement||el.isContentEditable))throw Error('Target is not editable');
                     if(el instanceof HTMLInputElement && ['date','month'].includes(el.type)) return false;
                     if(el instanceof HTMLInputElement&&!['text','search','email','url','tel','password'].includes(el.type))throw Error('Input type is not supported by fill');
-                    el.focus();if(el.isContentEditable){const r=document.createRange();r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r)}else{el.select()}return true;"#;
+                    el.focus();if(el.isContentEditable){const r=doc.createRange();r.selectNodeContents(el);const s=win.getSelection();s.removeAllRanges();s.addRange(r)}else{el.select()}return true;"#;
                 if self.target(tab, &target, preparation)? == true {
-                    self.cdp(tab, "Input.insertText", json!({"text":text}))?;
+                    for attempt in 0..=usize::from(retry) {
+                        if attempt > 0 {
+                            self.target(tab, &target, preparation)?;
+                        }
+                        if replace == Some(true) {
+                            for kind in ["rawKeyDown", "keyUp"] {
+                                self.cdp(tab,"Input.dispatchKeyEvent",json!({"type":kind,"key":"a","code":"KeyA","windowsVirtualKeyCode":65,"modifiers":2}))?;
+                            }
+                        }
+                        if text.is_empty() {
+                            for kind in ["rawKeyDown", "keyUp"] {
+                                self.cdp(tab,"Input.dispatchKeyEvent",json!({"type":kind,"key":"Backspace","windowsVirtualKeyCode":8}))?;
+                            }
+                        } else {
+                            self.cdp(tab, "Input.insertText", json!({"text":text}))?;
+                        }
+                        if !verify && !retry {
+                            break;
+                        }
+                        let expected = serde_json::to_string(&text)?;
+                        let check = format!(
+                            "return (el.isContentEditable ? el.innerText : el.value) === {expected};"
+                        );
+                        if self.target(tab, &target, &check)? == true {
+                            break;
+                        }
+                        anyhow::ensure!(
+                            retry && attempt == 0,
+                            "Fill verification failed; inspect a new snapshot"
+                        );
+                    }
                 } else {
                     let set_value = r#"                    if(el instanceof HTMLInputElement && ['date','month'].includes(el.type)){
                         if(el.readOnly)throw Error('Target is read only');
@@ -284,7 +398,31 @@ throw Error('Input type changed');"#;
                 self.target(tab,&target,&format!("if(!(el instanceof HTMLSelectElement))throw Error('Target is not a select');const v={value};if(!Array.from(el.options).some(o=>o.value===v&&!o.disabled))throw Error('Unknown or disabled option');el.value=v;el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));return true;"))?;
                 self.snapshot(tab)
             }
-            Command::Press { tab, key } => {
+            Command::Type { tab, text } => {
+                for ch in text.chars() {
+                    self.cdp(
+                        tab,
+                        "Input.dispatchKeyEvent",
+                        json!({"type":"char","text":ch.to_string()}),
+                    )?;
+                }
+                self.snapshot(tab)
+            }
+            Command::Press {
+                tab,
+                key,
+                modifiers,
+            } => {
+                let mut mask = 0;
+                for modifier in modifiers {
+                    mask |= match modifier.as_str() {
+                        "Alt" => 1,
+                        "Control" => 2,
+                        "Meta" => 4,
+                        "Shift" => 8,
+                        _ => bail!("Unsupported modifier"),
+                    };
+                }
                 let code = match key.as_str() {
                     "Enter" => 13,
                     "Tab" => 9,
@@ -295,13 +433,16 @@ throw Error('Input type changed');"#;
                     "ArrowUp" => 38,
                     "ArrowRight" => 39,
                     "ArrowDown" => 40,
+                    s if s.len() == 1 && s.as_bytes()[0].is_ascii_alphanumeric() => {
+                        i32::from(s.as_bytes()[0].to_ascii_uppercase())
+                    }
                     _ => bail!("Unsupported key"),
                 };
-                self.cdp(tab,"Input.dispatchKeyEvent",json!({"type":"keyDown","key":key,"windowsVirtualKeyCode":code,"text":if key=="Enter" {"\r"} else {""}}))?;
+                self.cdp(tab,"Input.dispatchKeyEvent",json!({"type":"keyDown","key":key,"modifiers":mask,"windowsVirtualKeyCode":code,"text":if mask & 7 == 0 && key.len()==1 {key.as_str()} else if key=="Enter" {"\r"} else {""}}))?;
                 self.cdp(
                     tab,
                     "Input.dispatchKeyEvent",
-                    json!({"type":"keyUp","key":key,"windowsVirtualKeyCode":code}),
+                    json!({"type":"keyUp","key":key,"modifiers":mask,"windowsVirtualKeyCode":code}),
                 )?;
                 self.settle(tab)?;
                 self.snapshot(tab)

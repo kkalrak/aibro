@@ -3,7 +3,7 @@
 This is a Windows-first Rust + cef-rs agent browser. Read README.md for the protocol and build lifecycle.
 
 - Keep CEF handles on the UI thread. Use the Work channel for requests from other threads.
-- Keep browser control explicit and typed. Do not expose arbitrary page evaluation or shell execution through the agent API.
+- Keep browser control explicit and typed. Keep explicit page evaluation scoped to the selected browser tab. Do not expose shell execution through the agent API.
 - Every new snapshot invalidates old element refs. Preserve isolated-world state and reject disconnected targets.
 - Do not log command arguments, credentials, snapshot contents, or screenshot data.
 - Keep the Chromium process sandbox enabled; use the official cef-rs bootstrap bundler.

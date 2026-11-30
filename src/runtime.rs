@@ -197,8 +197,10 @@ pub fn run(main_args: MainArgs, sandbox: *mut u8) -> anyhow::Result<()> {
     }
     let (root, _profile_lease) = reserve_profile(base)?;
     let mut app = AgentApp::new(root.clone());
+    let profile = root.join("profile");
     let settings = Settings {
-        root_cache_path: CefString::from(root.join("profile").to_string_lossy().as_ref()),
+        root_cache_path: CefString::from(profile.to_string_lossy().as_ref()),
+        cache_path: CefString::from(profile.to_string_lossy().as_ref()),
         log_file: CefString::from(root.join("chromium.log").to_string_lossy().as_ref()),
         ..Default::default()
     };
