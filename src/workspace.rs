@@ -175,7 +175,26 @@ struct Tab {
     close: Host,
     close_pos: Option<(i32, i32)>,
 }
-wrap_client! { struct PanelClient; impl Client {} }
+wrap_keyboard_handler! {
+    struct PanelKeyboard;
+    impl KeyboardHandler {
+        fn on_pre_key_event(&self, browser: Option<&mut Browser>, event: Option<&KeyEvent>,
+            _os_event: Option<&mut cef::sys::MSG>, _shortcut: Option<&mut i32>) -> i32 {
+            let Some(event) = event else { return 0 };
+            // CEF event flags: Shift, Control, Alt and Command.
+            let modifiers = event.modifiers & (2 | 4 | 8 | 128);
+            if event.type_ == KeyEventType::RAWKEYDOWN && event.windows_key_code == 0x56
+                && modifiers == 4 && let Some(frame) = browser.and_then(|b| b.focused_frame()) {
+                frame.paste();
+                return 1;
+            }
+            0
+        }
+    }
+}
+wrap_client! { struct PanelClient; impl Client {
+    fn keyboard_handler(&self) -> Option<KeyboardHandler> { Some(PanelKeyboard::new()) }
+} }
 fn control(parent: HWND, class: *const u16, label: *const u16, id: usize) -> Result<HWND> {
     let hwnd = unsafe {
         CreateWindowExW(

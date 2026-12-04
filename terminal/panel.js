@@ -38,17 +38,6 @@ function copySelection() {
   copyNotice.showPopover();
   copyNoticeTimer = setTimeout(() => copyNotice.hidePopover(), 1200);
 }
-function copyOnDrag(element, hasSelection) {
-  element.addEventListener('mousedown', down => {
-    if (down.button !== 0) return;
-    window.addEventListener('mouseup', up => {
-      if (up.button === 0 && (up.clientX !== down.clientX || up.clientY !== down.clientY) && hasSelection()) {
-        copySelection();
-      }
-    }, {once:true, capture:true});
-  }, {capture:true});
-}
-copyOnDrag(promptInput, () => promptInput.selectionStart !== promptInput.selectionEnd);
 const delayInput = document.querySelector('#delay');
 const autoStatus = document.querySelector('#auto-status');
 function remaining(view) {
@@ -125,7 +114,15 @@ function createView(kind) {
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   term.open(pane);
-  copyOnDrag(pane, () => term.hasSelection());
+  term.attachCustomKeyEventHandler(event => {
+    if (event.type === 'keydown' && event.ctrlKey && !event.altKey && !event.shiftKey &&
+        !event.metaKey && event.code === 'KeyC' && term.hasSelection()) {
+      event.preventDefault();
+      if (!event.repeat) copySelection();
+      return false;
+    }
+    return true;
+  });
   const view = {kind,pane,term,fit,busy:false,running:false,message:'',queue:Promise.resolve()};
   function enqueue(op,body) {
     view.queue = view.queue.then(() => send(kind + '/' + op,body)).catch(error => report(view,error.message));
