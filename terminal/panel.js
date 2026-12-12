@@ -240,11 +240,14 @@ widthButton.onclick = async () => {
     widthButton.disabled = false;
   }
 };
-// The shell wrappers supply MCP settings. Keep OpenCode permissions in a child process.
+// Resolve executables directly so interactive wrappers cannot add the same MCP flags twice.
+function cliCommand(name) {
+  return `& (Get-Command ${name} -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1)`;
+}
 const openCodePermissions = `if ((opencode --version) -match '^1\\.') { $env:OPENCODE_PERMISSION = '{"*":"allow"}' } else { $env:OPENCODE_CLI_CONFIG_CONTENT = '{"session":{"permissions":"autoaccept"}}' }`;
 const launchCommands = {
-  codex: 'codex --dangerously-bypass-approvals-and-sandbox',
-  claude: 'claude --dangerously-skip-permissions',
+  codex: `${cliCommand("codex")} -c $env:AIBRO_CODEX_MCP --dangerously-bypass-approvals-and-sandbox`,
+  claude: `${cliCommand("claude")} --mcp-config $env:AIBRO_MCP_CONFIG --dangerously-skip-permissions`,
   opencode: `& (Get-Process -Id $PID).Path -NoProfile -Command { ${openCodePermissions}; $env:OPENCODE_CONFIG = Join-Path $env:AIBRO_DATA_DIR 'terminal-opencode.json'; opencode }`,
   pi: `& { $cli = Get-Command pi -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path; if (!$cli) { $cli = Join-Path $HOME '.pi/agent/bin/pi.cmd' }; if (Test-Path -LiteralPath $cli) { & $cli --extension $env:AIBRO_PI_EXTENSION } else { Write-Warning 'Pi CLI를 설치하세요.' } }`,
 };
