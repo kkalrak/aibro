@@ -12,3 +12,4 @@ This is a Windows-first Rust + cef-rs agent browser. Read README.md for the prot
 - For browser-control changes run cargo fmt --check, cargo test --lib, and scripts/smoke.mjs against the actual bundled browser.
 - Document unsupported behavior and keep MCP descriptions aligned with Command.
 - Runtime assets, profiles, tokens, references, and screenshots remain ignored. Commit Cargo.lock.
+- Before pushing changes that affect the application, bump the version, build and package the Windows x64 release, and smoke-test the extracted ZIP. Include the ZIP (Git LFS) and SHA-256 in portable/ in the same push. Publish the matching GitHub release and verify its checksum.
