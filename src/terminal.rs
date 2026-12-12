@@ -76,12 +76,16 @@ impl Session {
                 "environment":{"AIBRO_FOLLOW_ACTIVE":"1"}
             }}}))?,
         )?;
+        let pi_extension = root.join("aibro-pi.mjs");
+        std::fs::write(&pi_extension, include_bytes!("../terminal/aibro-pi.mjs"))?;
         let preferred = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
             .map(|dir| dir.join("pwsh.exe"))
             .find(|path| path.is_file())
             .unwrap_or_else(|| PathBuf::from("powershell.exe"));
         let mut cmd = CommandBuilder::new(preferred);
         cmd.env("AIBRO_MCP_CONFIG", config);
+        cmd.env("AIBRO_AGENT_EXE", &exe);
+        cmd.env("AIBRO_PI_EXTENSION", pi_extension);
         let script = r#"function global:codex { & (Get-Command codex -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) -c "mcp_servers.aibro={command='aibro-agent.exe',env_vars=['AIBRO_DATA_DIR','AIBRO_FOLLOW_ACTIVE']}" @args }
 function global:claude { & (Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) --mcp-config $env:AIBRO_MCP_CONFIG @args }
 function global:opencode {

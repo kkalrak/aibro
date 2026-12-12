@@ -246,11 +246,11 @@ const launchCommands = {
   codex: 'codex --dangerously-bypass-approvals-and-sandbox',
   claude: 'claude --dangerously-skip-permissions',
   opencode: `& (Get-Process -Id $PID).Path -NoProfile -Command { ${openCodePermissions}; $env:OPENCODE_CONFIG = Join-Path $env:AIBRO_DATA_DIR 'terminal-opencode.json'; opencode }`,
-  pi: `if (Get-Command pi -ErrorAction SilentlyContinue) { pi } else { Write-Warning 'Pi CLI를 설치하고 PATH에 추가하세요.' }`,
+  pi: `& { $cli = Get-Command pi -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path; if (!$cli) { $cli = Join-Path $HOME '.pi/agent/bin/pi.cmd' }; if (Test-Path -LiteralPath $cli) { & $cli --extension $env:AIBRO_PI_EXTENSION } else { Write-Warning 'Pi CLI를 설치하세요.' } }`,
 };
 const guideButton = document.querySelector('#mcp-guide');
 const guide = [
-  '이 창의 Aibro MCP browser 도구(OpenCode: aibro_browser)를 사용하세요.',
+  '이 창의 Aibro MCP browser 도구(OpenCode: aibro_browser, Pi: mcp__aibro_window__browser)를 사용하세요.',
   '먼저 {"op":"tabs"}를 호출하고 active 탭을 알려 주세요. 이후 예시의 1은 실제 탭 ID로 바꾸세요.',
   '현재 탭 이동은 {"op":"navigate","tab":1,"url":"https://example.com"}, 새 탭 요청에만 open(url), 탭 전환은 switch(tab)입니다.',
   '탭 명령에는 tab을 포함하세요. {"op":"snapshot","tab":1}에서 요소를 찾고 {"op":"click","tab":1,"target":"최신 ref"}처럼 조작합니다.',
