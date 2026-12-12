@@ -83,7 +83,14 @@ impl Session {
         let mut cmd = CommandBuilder::new(preferred);
         cmd.env("AIBRO_MCP_CONFIG", config);
         let script = r#"function global:codex { & (Get-Command codex -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) -c "mcp_servers.aibro={command='aibro-agent.exe',env_vars=['AIBRO_DATA_DIR','AIBRO_FOLLOW_ACTIVE']}" @args }
-function global:claude { & (Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) --mcp-config $env:AIBRO_MCP_CONFIG @args }"#;
+function global:claude { & (Get-Command claude -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) --mcp-config $env:AIBRO_MCP_CONFIG @args }
+function global:opencode {
+    $previous = $env:OPENCODE_CONFIG
+    try {
+        $env:OPENCODE_CONFIG = Join-Path $env:AIBRO_DATA_DIR 'terminal-opencode.json'
+        & (Get-Command opencode -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) @args
+    } finally { $env:OPENCODE_CONFIG = $previous }
+}"#;
         let location_file = root.join(format!("{kind}-cwd.txt"));
         let directory = std::fs::read_to_string(&location_file)
             .ok()
@@ -253,7 +260,7 @@ pub fn serve(root: PathBuf) -> Result<Panel> {
     let authorization = format!("Bearer {token}");
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
-    let width = Arc::new(AtomicUsize::new(15));
+    let width = Arc::new(AtomicUsize::new(30));
     let panel_width = width.clone();
     std::thread::spawn(move || {
         let mut sessions = std::collections::BTreeMap::new();
