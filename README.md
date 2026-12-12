@@ -36,7 +36,7 @@ Aibro를 다시 실행하면 별도의 창과 터미널이 열린다. 기본 데
 
 기본 창에서 왼쪽은 웹페이지, 오른쪽 30%는 xterm.js와 Windows ConPTY 기반 터미널이다. 너비 버튼에는 현재 비율이 표시되며, 누를 때마다 15%와 30% 사이에서 전환된다. 창이 열리면 오른쪽에 PowerShell 프롬프트가 표시된다. PATH에서 PowerShell 7을 먼저 찾고, 없으면 Windows PowerShell을 사용한다. 오른쪽에는 **PS_1**, **PS_2**, **PS_3** 탭이 있고 각 탭은 처음 선택할 때 독립된 셸을 시작한다. 빈 프롬프트에서 **Codex**, **Claude**, **OpenCode** 버튼을 누르면 선택한 셸에 MCP 설정을 포함한 실행 명령을 입력한다. 명령을 확인한 뒤 직접 Enter를 누르면 실행된다. 에이전트 버튼이나 MCP 안내를 누르면 해당 탭의 자동 입력은 정지된다. Codex는 `-c`, Claude는 `--mcp-config`, OpenCode는 `OPENCODE_CONFIG`로 현재 창의 Aibro 연결을 지정한다. 네 버튼 모두 현재 창의 MCP 연결 설정을 실행할 CLI에 직접 전달한다. Codex에는 AIBRO_CODEX_MCP로 실행 파일과 데이터 폴더의 절대 경로를 전달한다. OpenCode 종료 시 기존 `OPENCODE_CONFIG` 값을 복원한다. 탭을 바꿔도 각 셸의 화면과 작업이 유지된다. 같은 데이터 폴더로 다시 실행하면 PS 탭마다 마지막 PowerShell 프롬프트의 작업 폴더와 자동 입력 프롬프트·대기 시간을 복원한다. 폴더가 없어졌으면 기본 작업 폴더에서 시작한다. 마지막으로 선택한 PS 탭, 터미널 너비, 창 크기와 최대화 상태도 복원한다. 새 셸에서 자동 입력은 정지 상태로 시작한다. 첫 실행에 CLI가 작업 폴더나 MCP 도구의 신뢰 여부를 물을 수 있다. 일반 CLI와 동일하게 방향키와 Enter로 답한다.
 
-**Pi** 버튼도 명령을 입력하고 Enter를 기다린다. Pi CLI의 세션 확장으로 현재 창의 MCP 도구 `mcp__aibro_window__browser`를 등록한다. Pi 1.10.0 기준이며 전역 mcp.json은 변경하지 않는다.
+**Pi** 버튼도 명령을 입력하고 Enter를 기다린다. 실행 시 `-a` 옵션으로 이번 세션에 한해 프로젝트 로컬 파일을 신뢰한다. Pi CLI의 세션 확장으로 현재 창의 MCP 도구 `mcp__aibro_window__browser`를 등록한다. Pi 1.10.0 기준이며 전역 mcp.json은 변경하지 않는다.
 
 **MCP 안내**를 누르면 현재 PS 탭에 사용법과 탭 조회 요청이 입력된다. 에이전트 입력창에서 내용을 확인하고 Enter로 전송한다.
 
@@ -144,7 +144,7 @@ rustup override set stable-x86_64-pc-windows-msvc
 | close | tab | 종료 요청 확인 |
 | shutdown | 없음 | 전체 종료 요청 확인 |
 
-`press`는 Enter, Tab, Escape, Backspace, Delete, ArrowLeft, ArrowUp, ArrowRight, ArrowDown과 영문·숫자 키를 지원한다. 조합 키는 예를 들어 `"key":"a","modifiers":["Control"]`로 보낸다. URL은 HTTP(S)와 `about:blank`만 받는다. 알 수 없는 필드는 오류다. `fill(verify:true)`는 입력 직후 값을 검사한다. `retry:true`는 같은 요소가 연결된 상태에서 값이 다를 때 한 번 더 교체한다. `click(refresh_on_stale:true)`는 오래된 참조라면 클릭하지 않고 새 스냅샷을 반환한다. 전송·결제 등의 중복 실행을 막기 위해 현재 페이지를 읽고 다시 판단한다.
+`press`는 Enter, Tab, Escape, Backspace, Delete, ArrowLeft, ArrowUp, ArrowRight, ArrowDown과 영문·숫자 키를 지원한다. 조합 키는 예를 들어 `"key":"a","modifiers":["Control"]`로 보낸다. 주소창과 `open`, `navigate`의 `url`은 HTTP(S), `about:blank`, 로컬 드라이브의 절대 경로와 `file:///` URL을 받는다. 예를 들어 주소창에 `C:\작업\시안.html`을 입력하거나 MCP로 `{"op":"open","url":"C:\\작업\\사진.png"}`를 보낸다. HTML, HTM, PNG, JPG, JPEG, GIF, WebP, BMP, ICO, AVIF, SVG를 지원한다. 폴더와 UNC 경로는 지원하지 않는다. 로컬 HTML의 스크립트와 상대 경로 리소스에는 Chromium의 파일 접근 정책이 적용된다. 알 수 없는 필드는 오류다. `fill(verify:true)`는 입력 직후 값을 검사한다. `retry:true`는 같은 요소가 연결된 상태에서 값이 다를 때 한 번 더 교체한다. `click(refresh_on_stale:true)`는 오래된 참조라면 클릭하지 않고 새 스냅샷을 반환한다. 전송·결제 등의 중복 실행을 막기 위해 현재 페이지를 읽고 다시 판단한다.
 
 ## MCP 설명과 연결
 

@@ -173,7 +173,7 @@ fn schema(tab: Option<i32>) -> Value {
     json!({"type":"object","required":["op"],"additionalProperties":false,
     "properties":{
         "op":{"type":"string","enum":available(tab).map(|(name,_)|name).collect::<Vec<_>>()},
-        "tab":{"type":"integer"},"url":{"type":"string"},"target":{"type":"string","description":"Use a ref from the latest snapshot. Any new snapshot invalidates old refs."},
+        "tab":{"type":"integer"},"url":{"type":"string","description":"open/navigate: HTTP(S), about:blank, absolute Windows path or file URL for a local image or HTML file."},"target":{"type":"string","description":"Use a ref from the latest snapshot. Any new snapshot invalidates old refs."},
         "text":{"type":"string"},"value":{"type":"string"},"key":{"type":"string","description":"Named key or ASCII letter/digit"},
         "modifiers":{"type":"array","items":{"enum":["Control","Alt","Shift","Meta"]}},"script":{"type":"string"},"refresh_on_stale":{"type":"boolean"},"retry":{"type":"boolean"},"verify":{"type":"boolean"},"replace":{"type":"boolean"},"interactive_only":{"type":"boolean"},"root":{"type":"string"},"max_chars":{"type":"integer","minimum":0,"description":"Body text limit"},"options_limit":{"type":"integer","minimum":0},"omit_text":{"type":"boolean"},"files":{"type":"array","items":{"type":"string"}},"request":{"type":"string"},"allow":{"type":"boolean"},"x":{"type":"integer"},"y":{"type":"integer"}
     }})

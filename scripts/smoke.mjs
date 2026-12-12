@@ -1,5 +1,6 @@
 import {createInterface} from 'node:readline';
 import http from 'node:http';
+import {pathToFileURL} from 'node:url';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {spawn,spawnSync} from 'node:child_process';
@@ -32,6 +33,25 @@ let tab;
 try{
   const unauthorized=await fetch(connection.url+'/command',{method:'POST',body:'{"op":"tabs"}'});assert.equal(unauthorized.status,401);checks++;
   const origin=await fetch(connection.url+'/command',{method:'POST',headers:{...headers,Origin:'https://evil.example'},body:'{"op":"tabs"}'});assert.equal(origin.status,401);checks++;
+  const local=fs.mkdtempSync(join(dataDir,'local-preview-'));
+  const html=join(local,'한글 #1.html');
+  const image=join(local,'sample.png');
+  try {
+    fs.writeFileSync(image,Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64'));
+    fs.writeFileSync(html,'<title>Local preview</title><img src="sample.png" alt="Sample">');
+    const preview=await call({op:'open',url:html});
+    tab=preview.tab;
+    assert.equal(preview.page.title,'Local preview');
+    assert.equal(await call({op:'eval',tab,script:'document.images[0].naturalWidth'}),1);
+    await call({op:'navigate',tab,url:pathToFileURL(image).href});
+    assert.equal(await call({op:'eval',tab,script:'document.images[0].naturalWidth'}),1);
+    await call({op:'navigate',tab,url:resolve('Cargo.toml')},false);
+    await call({op:'close',tab});
+    tab=undefined;
+  } finally {
+    for(const file of [html,image]) if(fs.existsSync(file)) fs.unlinkSync(file);
+    fs.rmdirSync(local);
+  }
   const opened=await call({op:'open',url:`http://127.0.0.1:${fixture.address().port}/`});tab=opened.tab;
   let page=opened.page;
   const target=name=>{const el=page.elements.find(e=>e.name===name);assert.ok(el,`Missing ${name}`);return el.ref;};

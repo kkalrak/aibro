@@ -249,7 +249,7 @@ const launchCommands = {
   codex: `${cliCommand("codex")} -c $env:AIBRO_CODEX_MCP --dangerously-bypass-approvals-and-sandbox`,
   claude: `${cliCommand("claude")} --mcp-config $env:AIBRO_MCP_CONFIG --dangerously-skip-permissions`,
   opencode: `& (Get-Process -Id $PID).Path -NoProfile -Command { ${openCodePermissions}; $env:OPENCODE_CONFIG = Join-Path $env:AIBRO_DATA_DIR 'terminal-opencode.json'; opencode }`,
-  pi: `& { $cli = Get-Command pi -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path; if (!$cli) { $cli = Join-Path $HOME '.pi/agent/bin/pi.cmd' }; if (Test-Path -LiteralPath $cli) { & $cli --extension $env:AIBRO_PI_EXTENSION } else { Write-Warning 'Pi CLI를 설치하세요.' } }`,
+  pi: `& { $cli = Get-Command pi -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Path; if (!$cli) { $cli = Join-Path $HOME '.pi/agent/bin/pi.cmd' }; if (Test-Path -LiteralPath $cli) { & $cli -a --extension $env:AIBRO_PI_EXTENSION } else { Write-Warning 'Pi CLI를 설치하세요.' } }`,
 };
 const guideButton = document.querySelector('#mcp-guide');
 const guide = [

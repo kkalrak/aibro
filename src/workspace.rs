@@ -52,8 +52,11 @@ fn entered_url(address: HWND) -> Option<String> {
     let n = unsafe { GetWindowTextW(address, buf.as_mut_ptr(), buf.len() as i32) };
     let input = String::from_utf16_lossy(&buf[..n as usize]);
     let input = input.trim();
-    if input == "about:blank" {
-        return Some(input.into());
+    if input == "about:blank"
+        || std::path::Path::new(input.trim_matches('"')).is_absolute()
+        || input.to_ascii_lowercase().starts_with("file:")
+    {
+        return crate::agent::navigation_url(input).ok();
     }
     if input.is_empty() {
         return None;

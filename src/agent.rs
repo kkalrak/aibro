@@ -255,14 +255,14 @@ impl Agent {
             }
             Command::Tabs => self.ui(UiOp::List),
             Command::Open { url } => {
-                validate_url(&url)?;
+                let url = navigation_url(&url)?;
                 let v = self.ui(UiOp::Open(url))?;
                 let tab = v["tab"].as_i64().context("No tab id")? as i32;
                 self.settle(tab)?;
                 Ok(json!({"tab":tab,"page":self.snapshot(tab)?}))
             }
             Command::Navigate { tab, url } => {
-                validate_url(&url)?;
+                let url = navigation_url(&url)?;
                 self.contexts.remove(&tab);
                 let result = self.cdp(tab, "Page.navigate", json!({"url":url}))?;
                 if let Some(error) = result["errorText"].as_str() {
@@ -495,11 +495,63 @@ throw Error('Input type changed');"#;
         }
     }
 }
-fn validate_url(url: &str) -> Result<()> {
-    if !(url.starts_with("http://") || url.starts_with("https://") || url == "about:blank") {
-        bail!("Only http://, https:// and about:blank URLs are supported")
+pub(crate) fn navigation_url(input: &str) -> Result<String> {
+    use std::path::{Component, Path, Prefix};
+
+    let input = input.trim().trim_matches('"');
+    if input == "about:blank" || input.starts_with("http://") || input.starts_with("https://") {
+        return Ok(input.to_owned());
     }
-    Ok(())
+    let url = if Path::new(input).is_absolute() {
+        url::Url::from_file_path(input).map_err(|_| anyhow!("Invalid local path"))?
+    } else {
+        url::Url::parse(input).context("Expected a URL or absolute local path")?
+    };
+    anyhow::ensure!(
+        url.scheme() == "file" && url.host().is_none(),
+        "Expected a local file URL"
+    );
+    let path = url
+        .to_file_path()
+        .map_err(|_| anyhow!("Invalid file URL"))?;
+    let local_drive = |path: &Path| {
+        matches!(path.components().next(),
+        Some(Component::Prefix(prefix)) if matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_)))
+    };
+    anyhow::ensure!(
+        local_drive(&path) && !path.to_string_lossy()[2..].contains(':'),
+        "Expected a local drive path"
+    );
+    let resolved = path.canonicalize().context("Local file unavailable")?;
+    anyhow::ensure!(
+        local_drive(&resolved) && resolved.is_file(),
+        "Expected a local file"
+    );
+    for candidate in [&path, &resolved] {
+        let ext = candidate
+            .extension()
+            .and_then(|v| v.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        anyhow::ensure!(
+            matches!(
+                ext.as_str(),
+                "html"
+                    | "htm"
+                    | "png"
+                    | "jpg"
+                    | "jpeg"
+                    | "gif"
+                    | "webp"
+                    | "bmp"
+                    | "ico"
+                    | "avif"
+                    | "svg"
+            ),
+            "Only HTML and image files are supported"
+        );
+    }
+    Ok(url.to_string())
 }
 #[cfg(test)]
 mod tests {
@@ -518,7 +570,7 @@ mod tests {
             "file:///C:/secret",
             "data:text/html,test",
         ] {
-            assert!(validate_url(u).is_err())
+            assert!(navigation_url(u).is_err())
         }
     }
 }
