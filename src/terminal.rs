@@ -83,12 +83,12 @@ impl Session {
             .find(|path| path.is_file())
             .unwrap_or_else(|| PathBuf::from("powershell.exe"));
         let mut cmd = CommandBuilder::new(preferred);
-        let codex_mcp = format!(
-            "mcp_servers.aibro={{command={},args=[\"--data-dir\",{}],env={{AIBRO_FOLLOW_ACTIVE=\"1\"}}}}",
-            serde_json::to_string(&exe)?,
-            serde_json::to_string(root)?,
+        // Windows PowerShell 5.1 strips embedded double quotes from native arguments.
+        // Use TOML literal strings and inherit the window-specific path via the environment.
+        cmd.env(
+            "AIBRO_CODEX_MCP",
+            "mcp_servers.aibro={command='aibro-agent.exe',env_vars=['AIBRO_DATA_DIR','AIBRO_FOLLOW_ACTIVE']}",
         );
-        cmd.env("AIBRO_CODEX_MCP", codex_mcp);
         cmd.env("AIBRO_MCP_CONFIG", config);
         cmd.env("AIBRO_AGENT_EXE", &exe);
         cmd.env("AIBRO_PI_EXTENSION", pi_extension);
